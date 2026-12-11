@@ -82,38 +82,33 @@ def analyze_results(results: list[SearchResult]) -> BestAlgorithmAnalysis:
 
     if len(lowest_cost_group) > 1:
         tied_str = ", ".join(tied_names[:-1]) + f" and {tied_names[-1]}"
-        headline = f"Recommended: {winner.algorithm} (Lowest Cost Tie-Break)"
+        headline = f"Recommended Algorithm: {winner.algorithm}"
         explanation = (
             f"{tied_str} tied for the lowest total movement cost ({format_cost(min_cost)}). "
-            f"{winner.algorithm} is recommended because it achieved the fastest execution time "
-            f"({format_execution_time(winner.execution_time)}) among the lowest-cost algorithms."
+            f"{winner.algorithm} is selected as best overall because it achieved the fastest "
+            f"execution time ({format_execution_time(winner.execution_time)}) among the "
+            f"lowest-cost algorithms ({winner.path_length} moves, {winner.nodes_explored} nodes)."
         )
     else:
-        headline = f"Recommended: {winner.algorithm} (Lowest Total Cost)"
+        headline = f"Recommended Algorithm: {winner.algorithm}"
         explanation = (
             f"{winner.algorithm} achieved the uniquely lowest total movement cost "
-            f"({format_cost(winner.total_cost)}) in {winner.path_length} moves, "
+            f"({format_cost(winner.total_cost)}) across {winner.path_length} moves, "
             f"exploring {winner.nodes_explored} nodes in "
             f"{format_execution_time(winner.execution_time)}."
         )
 
-    # Clearly distinguish cheapest path from fastest raw runtime & node count trade-offs
+    # Clearly distinguish cheapest route, fastest execution, and fewest explored nodes
     tradeoff_parts = [
-        f"Optimal route length: {winner.path_length} moves | "
-        f"Fewest nodes explored: {fewest_nodes.algorithm} ({fewest_nodes.nodes_explored})."
+        f"Cheapest route: {tied_names[0]} ({format_cost(min_cost)}).",
+        f"Fastest execution: {fastest_valid.algorithm} ({format_execution_time(fastest_valid.execution_time)})"
+        + (
+            " [higher cost, not optimal]."
+            if fastest_valid.algorithm not in tied_names
+            else "."
+        ),
+        f"Fewest explored nodes: {fewest_nodes.algorithm} ({fewest_nodes.nodes_explored}).",
     ]
-    if fastest_valid.algorithm not in tied_names:
-        tradeoff_parts.append(
-            f"Fastest runtime was {fastest_valid.algorithm} "
-            f"({format_execution_time(fastest_valid.execution_time)}), "
-            f"but its path cost was higher ({format_cost(fastest_valid.total_cost)} vs. "
-            f"{format_cost(min_cost)}), so it is not optimal."
-        )
-    else:
-        tradeoff_parts.append(
-            f"Fastest valid execution: {fastest_valid.algorithm} "
-            f"({format_execution_time(fastest_valid.execution_time)})."
-        )
 
     return BestAlgorithmAnalysis(
         recommended_algorithm=winner.algorithm,
@@ -128,38 +123,52 @@ def analyze_results(results: list[SearchResult]) -> BestAlgorithmAnalysis:
 def build_comparison_charts(
     results: list[SearchResult],
     output_path: str | Path | None = "results/comparison_charts.png",
-    size_px: tuple[int, int] = (814, 272),
+    size_px: tuple[int, int] = (824, 316),
     render_surface: bool = True,
 ) -> tuple[pygame.Surface | None, str | None]:
     """
-    Create three side-by-side Matplotlib bar charts (Nodes Explored,
-    Execution Time, and Total Movement Cost) using the light UI palette.
+    Create four Matplotlib bar charts in a 2x2 grid:
+    1. Path Length (moves)
+    2. Total Movement Cost
+    3. Nodes Explored
+    4. Execution Time (ms)
     """
     labels = [r.algorithm for r in results]
-    nodes_vals = [r.nodes_explored for r in results]
-    time_vals = [r.execution_time * 1000.0 for r in results]
+    path_vals = [float(r.path_length) if r.found else 0.0 for r in results]
     cost_vals = [0.0 if math.isinf(r.total_cost) else r.total_cost for r in results]
+    nodes_vals = [float(r.nodes_explored) for r in results]
+    time_vals = [r.execution_time * 1000.0 for r in results]
 
     bar_colors = ["#3B82F6", "#8B5CF6", "#10B981", "#F59E0B"][: len(results)]
 
     dpi = 100
-    fig_w = max(4.0, size_px[0] / dpi)
-    fig_h = max(2.0, size_px[1] / dpi)
+    fig_w = max(5.0, size_px[0] / dpi)
+    fig_h = max(2.8, size_px[1] / dpi)
     fig = Figure(figsize=(fig_w, fig_h), dpi=dpi, facecolor="#FFFFFF")
-    axes = fig.subplots(1, 3)
+    ax_grid = fig.subplots(2, 2)
+    axes = [ax_grid[0][0], ax_grid[0][1], ax_grid[1][0], ax_grid[1][1]]
 
+    # (axis, title, values, format_str, mark_unfound_as_na)
     chart_specs = [
-        (axes[0], "Nodes Explored", nodes_vals, "{:.0f}"),
-        (axes[1], "Execution Time (ms)", time_vals, "{:.2f}"),
-        (axes[2], "Total Movement Cost", cost_vals, "{:.1f}"),
+        (axes[0], "Path Length (moves)", path_vals, "{:.0f}", True),
+        (axes[1], "Total Movement Cost", cost_vals, "{:.1f}", True),
+        (axes[2], "Nodes Explored (count)", nodes_vals, "{:.0f}", False),
+        (axes[3], "Execution Time (ms)", time_vals, "{:.2f}", False),
     ]
 
-    for idx, (ax, title, values, fmt) in enumerate(chart_specs):
+    for ax, title, values, fmt, mark_unfound in chart_specs:
         ax.set_facecolor("#F8FAFC")
-        bars = ax.bar(labels, values, color=bar_colors, width=0.52, edgecolor="#475569", linewidth=0.6)
-        ax.set_title(title, fontsize=10, fontweight="bold", color="#1F2937", pad=8)
-        ax.tick_params(axis="x", labelsize=9, colors="#1F2937")
-        ax.tick_params(axis="y", labelsize=8, colors="#4B5563")
+        bars = ax.bar(
+            labels,
+            values,
+            color=bar_colors,
+            width=0.48,
+            edgecolor="#475569",
+            linewidth=0.6,
+        )
+        ax.set_title(title, fontsize=9.5, fontweight="bold", color="#1F2937", pad=5)
+        ax.tick_params(axis="x", labelsize=8.5, colors="#1F2937")
+        ax.tick_params(axis="y", labelsize=7.5, colors="#4B5563")
         ax.grid(axis="y", linestyle="--", alpha=0.55, color="#CBD5E1")
         ax.set_axisbelow(True)
 
@@ -169,16 +178,17 @@ def build_comparison_charts(
             ax.spines[spine].set_color("#CBD5E1")
 
         max_val = max(values) if values else 1.0
-        top_limit = max_val * 1.22 if max_val > 0 else 1.0
+        top_limit = max_val * 1.28 if max_val > 0 else 1.0
         ax.set_ylim(0, top_limit)
 
         for bar_idx, bar in enumerate(bars):
             val = values[bar_idx]
-            if idx == 2 and not results[bar_idx].found:
+            if mark_unfound and not results[bar_idx].found:
+                bar.set_facecolor("#CBD5E1")
                 bar.set_hatch("//")
-                bar.set_alpha(0.35)
-                label_text = "N/A"
-            elif idx == 2 and abs(val - round(val)) < 1e-9:
+                bar.set_alpha(0.65)
+                label_text = "No Path"
+            elif fmt == "{:.1f}" and abs(val - round(val)) < 1e-9:
                 label_text = str(int(round(val)))
             else:
                 label_text = fmt.format(val)
@@ -189,12 +199,12 @@ def build_comparison_charts(
                 label_text,
                 ha="center",
                 va="bottom",
-                fontsize=8,
+                fontsize=7.5,
                 fontweight="bold",
-                color="#1F2937",
+                color="#1F2937" if not (mark_unfound and not results[bar_idx].found) else "#DC2626",
             )
 
-    fig.tight_layout(pad=1.1, w_pad=1.4)
+    fig.tight_layout(pad=0.8, h_pad=1.0, w_pad=1.2)
 
     saved_path: str | None = None
     if output_path is not None:
@@ -222,7 +232,7 @@ def compare_all_algorithms(
     two_stage: bool = True,
     save_charts: bool = True,
     chart_output_path: str | Path | None = "results/comparison_charts.png",
-    chart_size: tuple[int, int] = (814, 272),
+    chart_size: tuple[int, int] = (824, 316),
     render_chart_surface: bool = True,
 ) -> ComparisonReport:
     """

@@ -86,6 +86,7 @@ class WarehouseRenderer:
         explored_cells: set[tuple[int, int]] | list[tuple[int, int]] | None = None,
         path: list[tuple[int, int]] | None = None,
         stage_paths: tuple[list[tuple[int, int]], list[tuple[int, int]]] | None = None,
+        package_at_pickup: bool = True,
     ) -> None:
         """Render the 2D warehouse floor, optional search overlays, stations, and obstacles."""
         self._init_fonts()
@@ -132,7 +133,7 @@ class WarehouseRenderer:
                 elif kind == "start":
                     self._draw_start_cell(surface, cell_rect)
                 elif kind == "pickup":
-                    self._draw_pickup_cell(surface, cell_rect)
+                    self._draw_pickup_cell(surface, cell_rect, has_package=package_at_pickup)
                 elif kind == "dispatch":
                     self._draw_dispatch_cell(surface, cell_rect)
 
@@ -265,7 +266,12 @@ class WarehouseRenderer:
         pygame.draw.rect(surface, self.colors["start_fill"], pad_rect, border_radius=5)
         pygame.draw.rect(surface, self.colors["start_border"], pad_rect, width=2, border_radius=5)
 
-    def _draw_pickup_cell(self, surface: pygame.Surface, cell_rect: pygame.Rect) -> None:
+    def _draw_pickup_cell(
+        self,
+        surface: pygame.Surface,
+        cell_rect: pygame.Rect,
+        has_package: bool = True,
+    ) -> None:
         """Draw the green package pickup station with yellow safety corner markings."""
         zone_rect = cell_rect.inflate(-4, -4)
         pygame.draw.rect(surface, self.colors["pickup_fill"], zone_rect, border_radius=5)
@@ -275,22 +281,24 @@ class WarehouseRenderer:
         safety_bar = pygame.Rect(zone_rect.x + 4, zone_rect.bottom - 5, zone_rect.width - 8, 3)
         pygame.draw.rect(surface, self.colors["safety_yellow"], safety_bar, border_radius=1)
 
-        # Small package box icon
-        box_size = max(10, self.cell_size // 3)
-        box_rect = pygame.Rect(0, 0, box_size, box_size)
-        box_rect.center = (zone_rect.centerx, zone_rect.centery - 5)
-        pygame.draw.rect(surface, self.colors["pickup_border"], box_rect, border_radius=2)
-        pygame.draw.line(
-            surface,
-            self.colors["pickup_fill"],
-            (box_rect.left + 2, box_rect.centery),
-            (box_rect.right - 2, box_rect.centery),
-            1,
-        )
+        if has_package:
+            # Small package box icon waiting to be collected
+            box_size = max(10, self.cell_size // 3)
+            box_rect = pygame.Rect(0, 0, box_size, box_size)
+            box_rect.center = (zone_rect.centerx, zone_rect.centery - 5)
+            pygame.draw.rect(surface, self.colors["pickup_border"], box_rect, border_radius=2)
+            pygame.draw.line(
+                surface,
+                self.colors["pickup_fill"],
+                (box_rect.left + 2, box_rect.centery),
+                (box_rect.right - 2, box_rect.centery),
+                1,
+            )
 
         # Micro label
         label = self._zone_font.render("PICK", True, self.colors["pickup_border"])
-        label_rect = label.get_rect(center=(zone_rect.centerx, zone_rect.bottom - 11))
+        label_y = zone_rect.bottom - 11 if has_package else zone_rect.centery - 1
+        label_rect = label.get_rect(center=(zone_rect.centerx, label_y))
         surface.blit(label, label_rect)
 
     def _draw_dispatch_cell(self, surface: pygame.Surface, cell_rect: pygame.Rect) -> None:

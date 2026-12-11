@@ -2,10 +2,9 @@
 
 GridBot simulates an intelligent warehouse robot that navigates through storage racks, collects packages, and delivers them to a dispatch station.
 
-- **Phase 1** established the 2D warehouse environment, navigation grid, movement-cost structure, and robot visualization.
-- **Phase 2** implements **BFS**, **DFS**, **Uniform Cost Search (UCS)**, and **A\* Search** from scratch along with single-algorithm visualization, side-by-side experimental comparison, optimal-algorithm analysis, and Matplotlib bar charts.
-
-*(Animated robot movement and delivery playback will be added in Phase 3.)*
+- **Phase 1**: 2D warehouse environment, navigation grid, movement-cost structure, and robot entity.
+- **Phase 2**: From-scratch **BFS**, **DFS**, **Uniform Cost Search (UCS)**, and **A\* Search**, performance metrics, comparison table, and experimental best-algorithm analysis.
+- **Phase 3**: Smooth time-based robot animation, two-stage package pickup and delivery, interactive simulation controls (**Start**, **Pause**, **Resume**, **Reset**, **Normal / Fast** speed), and a 4-chart Matplotlib performance dashboard.
 
 ---
 
@@ -14,7 +13,7 @@ GridBot simulates an intelligent warehouse robot that navigates through storage 
 ```text
 GridBot/
 │
-├── main.py                      # Pygame UI, algorithm controls, and comparison views
+├── main.py                      # Main application coordinating UI, controls, and animation loop
 ├── requirements.txt             # Dependencies (pygame, numpy, matplotlib)
 ├── README.md                    # Setup, usage, and architecture documentation
 ├── .gitignore
@@ -23,23 +22,29 @@ GridBot/
 │   ├── __init__.py
 │   ├── grid.py                  # 2D navigation grid, cell types, and movement costs
 │   ├── warehouse.py             # Warehouse floor, racks, obstacles, explored & path overlays
-│   └── robot.py                 # Robot entity representation and 2D rendering
+│   └── robot.py                 # Robot entity, smooth render position, direction, and parcel icon
 │
 ├── algorithms/
 │   ├── __init__.py
-│   ├── common.py                # Neighbor generation, path reconstruction, SearchResult, two-stage runner
+│   ├── common.py                # Neighbor generation, path reconstruction, leg & journey metrics
 │   ├── bfs.py                   # Breadth-First Search (FIFO queue)
 │   ├── dfs.py                   # Depth-First Search (stack + visited set)
 │   ├── ucs.py                   # Uniform Cost Search (priority queue)
 │   └── astar.py                 # A* Search (f(n) = g(n) + h(n) with scaled Manhattan heuristic)
 │
+├── simulation/
+│   ├── __init__.py
+│   ├── movement.py              # Time-based SimulationController (Leg 1 -> Pickup -> Leg 2 -> Dispatch)
+│   └── visualization.py         # Live mission status banner and delivered station badges
+│
 ├── evaluation/
 │   ├── __init__.py
 │   ├── metrics.py               # Standardized metric formatting and table rows
-│   └── comparison.py            # All-algorithm comparison, best-algorithm analysis, Matplotlib charts
+│   └── comparison.py            # All-algorithm comparison, best-algorithm analysis, 4 Matplotlib charts
 │
 ├── tests/
-│   └── test_algorithms.py       # Unit tests covering 6 warehouse test scenarios
+│   ├── test_algorithms.py       # Unit tests for all 6 search & optimality scenarios
+│   └── test_simulation.py       # Unit tests for animation, pickup/delivery, pause/resume, speed, reset
 │
 ├── assets/
 └── results/                     # Stores generated comparison charts (comparison_charts.png)
@@ -67,7 +72,7 @@ pip install -r requirements.txt
 python main.py
 ```
 
-### 4. Run the Phase 2 test suite
+### 4. Run the full test suite
 
 ```powershell
 python -m unittest discover -s tests -v
@@ -75,16 +80,22 @@ python -m unittest discover -s tests -v
 
 ---
 
-## Using Phase 2 Features
+## Simulation Workflow & Controls
 
-1. **Select an Algorithm**: Under **AI ALGORITHM SELECTION** in the right panel, open the dropdown and choose:
-   - `BFS – Breadth-First Search`
-   - `DFS – Depth-First Search`
-   - `UCS – Uniform Cost Search`
-   - `A* – A-Star Search`
-2. **Run Selected Algorithm**: Click **RUN SELECTED ALGORITHM** to execute the chosen algorithm on the two-stage warehouse mission (`Start (1,1) → Pickup (6,18) → Dispatch (12,2)`). The warehouse map highlights explored cells in soft amber and the two-stage route in blue/indigo, while **ALGORITHM METRICS** reports path length (moves), total cost, nodes explored, and execution time (`time.perf_counter()`).
-3. **Compare All Algorithms**: Click **COMPARE ALL ALGORITHMS** to evaluate BFS, DFS, UCS, and A\* under identical grid, endpoint, and movement-cost conditions. The **Comparison & Charts** tab displays:
-   - A comparison table (`Algorithm | Path Length | Total Cost | Nodes Explored | Execution Time | Status`) — click any row to inspect that algorithm's path on the warehouse map.
-   - **BEST ALGORITHM ANALYSIS**, ranking valid algorithms primarily by **lowest total movement cost** and secondarily by **lowest execution time** (explicitly explaining ties and cost-vs-runtime trade-offs).
-   - Three Matplotlib bar charts (**Nodes Explored**, **Execution Time**, and **Total Movement Cost**), also saved to `results/comparison_charts.png`.
-4. **Reset Results**: Click **RESET RESULTS** (or press `R`) to clear overlays and metrics. Press `G` (or click **Hide/Show Grid Lines [G]**) to toggle grid lines.
+1. **Algorithm Selection**: Choose **BFS**, **DFS**, **UCS**, or **A\*** from the **ALGORITHM SELECTION** dropdown.
+2. **Run Selected Algorithm**: Click **Run Selected Algorithm** to compute the two-stage route:
+   - **Leg 1**: Robot Start `(1, 1)` → Package Pickup `(6, 18)`
+   - **Leg 2**: Package Pickup `(6, 18)` → Dispatch Station `(12, 2)`
+3. **Start Simulation**: Click **Start Simulation** to watch the robot move smoothly from cell center to cell center along the calculated route, pause briefly at Pickup to collect the package (displaying the green parcel badge), and deliver it to Dispatch.
+   - Simulation cannot start if no valid path exists.
+   - Clicking **Start Simulation** while already moving will not spawn overlapping animations.
+4. **Pause / Resume / Reset / Speed**:
+   - **Pause** (or `Space`): Pauses movement while preserving exact robot position and leg state.
+   - **Resume** (or `Space`): Resumes seamlessly from the paused state.
+   - **Reset** (or `R`): Returns the robot to `(1, 1)`, resets package status to `Waiting at Pickup`, and clears route/comparison results.
+   - **Movement Speed**: Switch between **Normal** (`4.0 cells/sec`) and **Fast** (`10.0 cells/sec`) at any time.
+   - **Grid Lines**: Press `G` or click **Hide/Show Grid Lines [G]**.
+5. **Compare All Algorithms & Charts**:
+   - Click **Compare All Algorithms** to evaluate BFS, DFS, UCS, and A\* under identical warehouse conditions.
+   - View the **Comparison Table** (click any row to load that algorithm onto the warehouse map for simulation), **BEST ALGORITHM ANALYSIS**, and four Matplotlib comparison charts (**Path Length**, **Total Movement Cost**, **Nodes Explored**, **Execution Time**), also saved to `results/comparison_charts.png`.
+   - **Two-Leg Metric Aggregation**: Combined path length is `leg1.path_length + leg2.path_length`, combined cost is `leg1.total_cost + leg2.total_cost`, combined explored nodes is `leg1.nodes_explored + leg2.nodes_explored`, and combined execution time is `leg1.execution_time + leg2.execution_time` measured via `time.perf_counter()`.

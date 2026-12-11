@@ -14,6 +14,18 @@ GridPos = tuple[int, int]
 
 
 @dataclass
+class LegMetric:
+    """Metrics for a single navigation leg (Leg 1 or Leg 2)."""
+
+    label: str
+    found: bool
+    path_length: int
+    total_cost: float
+    nodes_explored: int
+    execution_time: float
+
+
+@dataclass
 class SearchResult:
     """Consistent result container returned by every search algorithm."""
 
@@ -26,6 +38,7 @@ class SearchResult:
     nodes_explored: int
     execution_time: float
     stage_paths: tuple[list[GridPos], list[GridPos]] | None = None
+    leg_metrics: tuple[LegMetric, LegMetric] | None = None
 
     @property
     def status(self) -> str:
@@ -136,7 +149,16 @@ def run_two_stage_search(
     dispatch = grid.dispatch_pos if dispatch_pos is None else dispatch_pos
 
     leg1 = algorithm_fn(grid, start, pickup)
+    m1 = LegMetric(
+        label="Leg 1 (Start → Pickup)",
+        found=leg1.found,
+        path_length=leg1.path_length,
+        total_cost=leg1.total_cost,
+        nodes_explored=leg1.nodes_explored,
+        execution_time=leg1.execution_time,
+    )
     if not leg1.found:
+        m2 = LegMetric("Leg 2 (Pickup → Dispatch)", False, 0, float("inf"), 0, 0.0)
         return SearchResult(
             algorithm=leg1.algorithm,
             found=False,
@@ -147,9 +169,18 @@ def run_two_stage_search(
             nodes_explored=leg1.nodes_explored,
             execution_time=leg1.execution_time,
             stage_paths=None,
+            leg_metrics=(m1, m2),
         )
 
     leg2 = algorithm_fn(grid, pickup, dispatch)
+    m2 = LegMetric(
+        label="Leg 2 (Pickup → Dispatch)",
+        found=leg2.found,
+        path_length=leg2.path_length,
+        total_cost=leg2.total_cost,
+        nodes_explored=leg2.nodes_explored,
+        execution_time=leg2.execution_time,
+    )
     combined_explored = list(leg1.explored_nodes) + list(leg2.explored_nodes)
     total_time = leg1.execution_time + leg2.execution_time
 
@@ -164,6 +195,7 @@ def run_two_stage_search(
             nodes_explored=len(combined_explored),
             execution_time=total_time,
             stage_paths=None,
+            leg_metrics=(m1, m2),
         )
 
     combined_path = leg1.path + leg2.path[1:]
@@ -177,6 +209,7 @@ def run_two_stage_search(
         nodes_explored=len(combined_explored),
         execution_time=total_time,
         stage_paths=(leg1.path, leg2.path),
+        leg_metrics=(m1, m2),
     )
 
 
