@@ -1,10 +1,11 @@
 # GridBot – Intelligent Warehouse Robot Using Multiple AI Search Algorithms
 
-## Phase 1: 2D Warehouse Environment
+GridBot simulates an intelligent warehouse robot that navigates through storage racks, collects packages, and delivers them to a dispatch station.
 
-GridBot simulates an intelligent warehouse robot that navigates through storage racks, collects packages, and delivers them to a dispatch station. **Phase 1** establishes the clean 2D warehouse graphical interface, robot entity, and internal navigation grid representation.
+- **Phase 1** established the 2D warehouse environment, navigation grid, movement-cost structure, and robot visualization.
+- **Phase 2** implements **BFS**, **DFS**, **Uniform Cost Search (UCS)**, and **A\* Search** from scratch along with single-algorithm visualization, side-by-side experimental comparison, optimal-algorithm analysis, and Matplotlib bar charts.
 
-*(AI search algorithms—BFS, DFS, Uniform Cost Search, and A\*—will be implemented from scratch in Phase 2.)*
+*(Animated robot movement and delivery playback will be added in Phase 3.)*
 
 ---
 
@@ -13,19 +14,35 @@ GridBot simulates an intelligent warehouse robot that navigates through storage 
 ```text
 GridBot/
 │
-├── main.py                  # Launches the Pygame window, UI layout, and event loop
-├── requirements.txt         # Python dependencies (pygame, numpy)
-├── README.md                # Project documentation and setup guide
+├── main.py                      # Pygame UI, algorithm controls, and comparison views
+├── requirements.txt             # Dependencies (pygame, numpy, matplotlib)
+├── README.md                    # Setup, usage, and architecture documentation
 ├── .gitignore
 │
 ├── environment/
-│   ├── __init__.py          # Package exports
-│   ├── grid.py              # 2D navigation grid, cell types, coordinates, and movement costs
-│   ├── warehouse.py         # Renders floor, grid lines, storage racks, obstacles, and stations
-│   └── robot.py             # Stores robot state/position and draws the 2D robot icon
+│   ├── __init__.py
+│   ├── grid.py                  # 2D navigation grid, cell types, and movement costs
+│   ├── warehouse.py             # Warehouse floor, racks, obstacles, explored & path overlays
+│   └── robot.py                 # Robot entity representation and 2D rendering
 │
-├── assets/                  # Reserved for future project assets
-└── results/                 # Reserved for Phase 2 algorithm output and logs
+├── algorithms/
+│   ├── __init__.py
+│   ├── common.py                # Neighbor generation, path reconstruction, SearchResult, two-stage runner
+│   ├── bfs.py                   # Breadth-First Search (FIFO queue)
+│   ├── dfs.py                   # Depth-First Search (stack + visited set)
+│   ├── ucs.py                   # Uniform Cost Search (priority queue)
+│   └── astar.py                 # A* Search (f(n) = g(n) + h(n) with scaled Manhattan heuristic)
+│
+├── evaluation/
+│   ├── __init__.py
+│   ├── metrics.py               # Standardized metric formatting and table rows
+│   └── comparison.py            # All-algorithm comparison, best-algorithm analysis, Matplotlib charts
+│
+├── tests/
+│   └── test_algorithms.py       # Unit tests covering 6 warehouse test scenarios
+│
+├── assets/
+└── results/                     # Stores generated comparison charts (comparison_charts.png)
 ```
 
 ---
@@ -34,16 +51,7 @@ GridBot/
 
 ### 1. Activate the virtual environment (Windows PowerShell)
 
-If you already have the local `venv` folder:
-
 ```powershell
-.\venv\Scripts\Activate.ps1
-```
-
-Or create a fresh virtual environment:
-
-```powershell
-python -m venv venv
 .\venv\Scripts\Activate.ps1
 ```
 
@@ -59,28 +67,24 @@ pip install -r requirements.txt
 python main.py
 ```
 
-### Controls
+### 4. Run the Phase 2 test suite
 
-- **Close Window**: Click the window close button (`X`) to exit cleanly.
-- **Toggle Grid Lines**: Press `G` or click **Hide/Show Grid Lines [G]** in the side panel.
-- **Reset Environment**: Press `R` or click **Reset Environment [R]** in the side panel.
+```powershell
+python -m unittest discover -s tests -v
+```
 
 ---
 
-## How the 2D Warehouse Maps to the Navigation Grid
+## Using Phase 2 Features
 
-The warehouse floor is represented in [`environment/grid.py`](environment/grid.py) as a **14 × 20** NumPy 2D integer array (`WarehouseGrid.grid`), where each `(row, col)` entry corresponds directly to one square tile in the Pygame warehouse visualization:
-
-| Cell Value | Constant | Visual Element | Walkable? | Default Movement Cost |
-| :---: | :--- | :--- | :---: | :---: |
-| `0` | `CELL_WALKABLE` | Open warehouse aisles | Yes | `1.0` |
-| `1` | `CELL_BLOCKED` | Storage racks & fixed obstacles | No | `inf` |
-| `2` | `CELL_START` | Robot starting pad `(1, 1)` | Yes | `1.0` |
-| `3` | `CELL_PICKUP` | Green package pickup station `(6, 18)` | Yes | `1.0` |
-| `4` | `CELL_DISPATCH` | Orange dispatch station `(12, 2)` | Yes | `1.0` |
-
-### Grid & Visual Synchronization
-
-1. **Coordinate Mapping**: `WarehouseRenderer.grid_to_rect(row, col)` maps every cell `(row, col)` to pixel rectangle `(origin_x + col * cell_size, origin_y + row * cell_size, cell_size, cell_size)`.
-2. **Metadata Layer**: A parallel `metadata` 2D list distinguishes `"rack"` cells (4 rows of split storage bays across rows `2, 5, 8, 11`) from `"obstacle"` cells (6 fixed aisle obstacles) so both share cell value `1` for navigation while rendering with distinct graphics.
-3. **Movement Cost Grid**: `WarehouseGrid.cost_grid` stores per-cell traversal weights (`1.0` for walkable cells and `inf` for blocked cells) to support Uniform Cost Search and A\* in Phase 2.
+1. **Select an Algorithm**: Under **AI ALGORITHM SELECTION** in the right panel, open the dropdown and choose:
+   - `BFS – Breadth-First Search`
+   - `DFS – Depth-First Search`
+   - `UCS – Uniform Cost Search`
+   - `A* – A-Star Search`
+2. **Run Selected Algorithm**: Click **RUN SELECTED ALGORITHM** to execute the chosen algorithm on the two-stage warehouse mission (`Start (1,1) → Pickup (6,18) → Dispatch (12,2)`). The warehouse map highlights explored cells in soft amber and the two-stage route in blue/indigo, while **ALGORITHM METRICS** reports path length (moves), total cost, nodes explored, and execution time (`time.perf_counter()`).
+3. **Compare All Algorithms**: Click **COMPARE ALL ALGORITHMS** to evaluate BFS, DFS, UCS, and A\* under identical grid, endpoint, and movement-cost conditions. The **Comparison & Charts** tab displays:
+   - A comparison table (`Algorithm | Path Length | Total Cost | Nodes Explored | Execution Time | Status`) — click any row to inspect that algorithm's path on the warehouse map.
+   - **BEST ALGORITHM ANALYSIS**, ranking valid algorithms primarily by **lowest total movement cost** and secondarily by **lowest execution time** (explicitly explaining ties and cost-vs-runtime trade-offs).
+   - Three Matplotlib bar charts (**Nodes Explored**, **Execution Time**, and **Total Movement Cost**), also saved to `results/comparison_charts.png`.
+4. **Reset Results**: Click **RESET RESULTS** (or press `R`) to clear overlays and metrics. Press `G` (or click **Hide/Show Grid Lines [G]**) to toggle grid lines.

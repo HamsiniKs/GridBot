@@ -18,7 +18,12 @@ CELL_DISPATCH = 4
 class WarehouseGrid:
     """Stores the 2D navigation grid, cell metadata, and movement costs."""
 
-    def __init__(self, rows: int = 14, cols: int = 20) -> None:
+    def __init__(
+        self,
+        rows: int = 14,
+        cols: int = 20,
+        use_default_layout: bool = True,
+    ) -> None:
         self.rows = rows
         self.cols = cols
 
@@ -40,7 +45,8 @@ class WarehouseGrid:
         self.rack_cells: list[tuple[int, int]] = []
         self.obstacle_cells: list[tuple[int, int]] = []
 
-        self.build_default_layout()
+        if use_default_layout:
+            self.build_default_layout()
 
     def reset(self) -> None:
         """Reset the warehouse grid, metadata, and movement costs to initial state."""

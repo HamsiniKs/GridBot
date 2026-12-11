@@ -50,6 +50,12 @@ class WarehouseRenderer:
             "pickup_border": (22, 163, 74),     # Green accent (#16A34A)
             "dispatch_fill": (255, 237, 213),   # Soft orange dispatch zone (#FFEDD5)
             "dispatch_border": (234, 88, 12),   # Orange accent (#EA580C)
+            "explored_fill": (254, 243, 199),   # Soft amber explored cell (#FEF3C7)
+            "explored_border": (252, 211, 77),  # Subtle gold explored border (#FCD34D)
+            "path_leg1_fill": (219, 234, 254),  # Soft blue stage-1 path tile (#DBEAFE)
+            "path_leg1_line": (37, 99, 235),    # Primary blue stage-1 route (#2563EB)
+            "path_leg2_fill": (224, 231, 255),  # Soft indigo stage-2 path tile (#E0E7FF)
+            "path_leg2_line": (79, 70, 229),    # Indigo stage-2 route (#4F46E5)
             "text_dark": (31, 41, 55),          # Dark grey text (#1F2937)
         }
 
@@ -74,8 +80,14 @@ class WarehouseRenderer:
         y = self.origin_y + row * self.cell_size
         return pygame.Rect(x, y, self.cell_size, self.cell_size)
 
-    def draw(self, surface: pygame.Surface) -> None:
-        """Render the complete 2D warehouse floor, stations, racks, and obstacles."""
+    def draw(
+        self,
+        surface: pygame.Surface,
+        explored_cells: set[tuple[int, int]] | list[tuple[int, int]] | None = None,
+        path: list[tuple[int, int]] | None = None,
+        stage_paths: tuple[list[tuple[int, int]], list[tuple[int, int]]] | None = None,
+    ) -> None:
+        """Render the 2D warehouse floor, optional search overlays, stations, and obstacles."""
         self._init_fonts()
 
         floor_rect = pygame.Rect(
@@ -85,17 +97,29 @@ class WarehouseRenderer:
             self.grid_height,
         )
 
-        # 1. Warehouse floor and outer boundary wall
+        # 1. Warehouse floor
         pygame.draw.rect(surface, self.colors["floor"], floor_rect)
 
-        # 2. Optional grid lines across walkable aisles
+        # 2. Explored cells overlay (underneath path and station markers)
+        if explored_cells:
+            self._draw_explored_cells(surface, explored_cells)
+
+        # 3. Path cell highlights
+        if stage_paths is not None:
+            leg1, leg2 = stage_paths
+            self._draw_path_cells(surface, leg1, self.colors["path_leg1_fill"])
+            self._draw_path_cells(surface, leg2, self.colors["path_leg2_fill"])
+        elif path:
+            self._draw_path_cells(surface, path, self.colors["path_leg1_fill"])
+
+        # 4. Optional grid lines across walkable aisles
         if self.show_grid_lines:
             self._draw_grid_lines(surface)
 
-        # 3. Coordinate axis numbers (rows on left, columns on top)
+        # 5. Coordinate axis numbers (rows on left, columns on top)
         self._draw_coordinates(surface)
 
-        # 4. Draw each cell according to its grid metadata
+        # 6. Draw each cell according to its grid metadata
         for row in range(self.grid.rows):
             for col in range(self.grid.cols):
                 kind = self.grid.get_cell_metadata(row, col)
@@ -112,8 +136,57 @@ class WarehouseRenderer:
                 elif kind == "dispatch":
                     self._draw_dispatch_cell(surface, cell_rect)
 
+        # 7. Crisp path route lines connecting cell centers
+        if stage_paths is not None:
+            leg1, leg2 = stage_paths
+            self._draw_path_line(surface, leg1, self.colors["path_leg1_line"])
+            self._draw_path_line(surface, leg2, self.colors["path_leg2_line"])
+        elif path:
+            self._draw_path_line(surface, path, self.colors["path_leg1_line"])
+
         # Outer perimeter border drawn last so edges stay crisp
         pygame.draw.rect(surface, self.colors["floor_border"], floor_rect, width=2)
+
+    def _draw_explored_cells(
+        self,
+        surface: pygame.Surface,
+        explored_cells: set[tuple[int, int]] | list[tuple[int, int]],
+    ) -> None:
+        """Shade explored walkable cells distinctly from unvisited aisles."""
+        for row, col in set(explored_cells):
+            if self.grid.get_cell_metadata(row, col) != "walkable":
+                continue
+            tile = self.grid_to_rect(row, col).inflate(-4, -4)
+            pygame.draw.rect(surface, self.colors["explored_fill"], tile, border_radius=4)
+            pygame.draw.rect(surface, self.colors["explored_border"], tile, width=1, border_radius=4)
+
+    def _draw_path_cells(
+        self,
+        surface: pygame.Surface,
+        path: list[tuple[int, int]],
+        fill_color: tuple[int, int, int],
+    ) -> None:
+        """Highlight walkable tiles along the reconstructed path."""
+        for row, col in path:
+            if self.grid.get_cell_metadata(row, col) != "walkable":
+                continue
+            tile = self.grid_to_rect(row, col).inflate(-4, -4)
+            pygame.draw.rect(surface, fill_color, tile, border_radius=4)
+
+    def _draw_path_line(
+        self,
+        surface: pygame.Surface,
+        path: list[tuple[int, int]],
+        line_color: tuple[int, int, int],
+    ) -> None:
+        """Draw a continuous path line and subtle step nodes through cell centers."""
+        if len(path) < 2:
+            return
+
+        points = [self.grid_to_rect(row, col).center for row, col in path]
+        pygame.draw.lines(surface, line_color, False, points, width=4)
+        for pt in points[1:-1]:
+            pygame.draw.circle(surface, line_color, pt, 3)
 
     def _draw_grid_lines(self, surface: pygame.Surface) -> None:
         """Draw subtle horizontal and vertical grid lines."""
