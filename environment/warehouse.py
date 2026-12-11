@@ -66,11 +66,11 @@ class WarehouseRenderer:
     def _init_fonts(self) -> None:
         """Lazily initialize Inter fonts after pygame.init()."""
         if self._coord_font is None:
-            self._coord_font = get_font("medium", 10)
+            self._coord_font = get_font("medium", 12)
         if self._zone_font is None:
-            self._zone_font = get_font("semibold", 8)
+            self._zone_font = get_font("semibold", 10)
         if self._label_font is None:
-            self._label_font = get_font("semibold", 10)
+            self._label_font = get_font("semibold", 12)
 
     def update_area(self, area_rect: pygame.Rect) -> None:
         """Update available canvas rectangle on window resize and recompute layout."""

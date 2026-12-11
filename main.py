@@ -69,17 +69,17 @@ class GridBotApp:
         self.running = True
 
         # Inter typography hierarchy (Section 1)
-        self.font_brand = get_font("semibold", 18)
-        self.font_panel_title = get_font("semibold", 15)
-        self.font_heading = get_font("semibold", 12)
-        self.font_metric_val = get_font("semibold", 14)
+        self.font_brand = get_font("semibold", 20)
+        self.font_panel_title = get_font("semibold", 18)
+        self.font_heading = get_font("semibold", 15)
+        self.font_metric_val = get_font("semibold", 17)
         self.font_kpi = get_font("semibold", 18)
-        self.font_value = get_font("semibold", 12)
+        self.font_value = get_font("semibold", 15)
         self.font_label = get_font("medium", 12)
         self.font_button = get_font("medium", 12)
-        self.font_small_med = get_font("medium", 11)
+        self.font_small_med = get_font("medium", 13)
         self.font_desc = get_font("regular", 12)
-        self.font_small = get_font("regular", 11)
+        self.font_small = get_font("regular", 13)
 
         # Core environment, AGV, and simulation controller
         self.grid = WarehouseGrid(rows=14, cols=20)
