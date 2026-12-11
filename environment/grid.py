@@ -138,6 +138,69 @@ class WarehouseGrid:
             raise ValueError(f"Cannot assign walkable cost to blocked cell {(row, col)}.")
         self.cost_grid[row, col] = float(cost)
 
+    def set_station_position(
+        self,
+        role: str,
+        new_pos: tuple[int, int],
+    ) -> tuple[bool, str]:
+        """
+        Validate and update the Robot Start, Package Pickup, or Dispatch position.
+
+        Returns (success, status_message). Prevents placing stations out of bounds,
+        on blocked racks/obstacles, or on top of another active station.
+        """
+        role_config = {
+            "start": ("Robot Start", CELL_START),
+            "pickup": ("Package Pickup", CELL_PICKUP),
+            "dispatch": ("Dispatch Station", CELL_DISPATCH),
+        }
+        if role not in role_config:
+            return False, f"Unknown station role: {role}"
+
+        label, cell_type = role_config[role]
+        row, col = new_pos
+
+        if not self.in_bounds(row, col):
+            return False, f"Invalid location {new_pos}: outside warehouse boundaries."
+
+        if self.grid[row, col] == CELL_BLOCKED:
+            kind = self.metadata[row][col]
+            blocker = "storage rack" if kind == "rack" else "fixed obstacle"
+            return False, f"Invalid location {new_pos}: cannot place {label} on a {blocker}."
+
+        other_stations = {
+            "start": ("Robot Start", self.start_pos),
+            "pickup": ("Package Pickup", self.pickup_pos),
+            "dispatch": ("Dispatch Station", self.dispatch_pos),
+        }
+        for other_role, (other_label, other_pos) in other_stations.items():
+            if other_role != role and new_pos == other_pos:
+                return (
+                    False,
+                    f"Invalid location {new_pos}: cell is already occupied by {other_label}.",
+                )
+
+        old_pos = other_stations[role][1]
+        if new_pos == old_pos:
+            return True, f"{label} confirmed at {new_pos}."
+
+        # Restore previous station cell to a normal walkable aisle
+        old_r, old_c = old_pos
+        self.grid[old_r, old_c] = CELL_WALKABLE
+        self.metadata[old_r][old_c] = "walkable"
+
+        # Assign new station cell
+        self.grid[row, col] = cell_type
+        self.metadata[row][col] = role
+        if role == "start":
+            self.start_pos = new_pos
+        elif role == "pickup":
+            self.pickup_pos = new_pos
+        else:
+            self.dispatch_pos = new_pos
+
+        return True, f"{label} moved to {new_pos}. Run an algorithm to recalculate the route."
+
     def get_neighbors(self, row: int, col: int) -> list[tuple[int, int]]:
         """Return valid 4-directional walkable neighbors for (row, col)."""
         directions = [(-1, 0), (1, 0), (0, -1), (0, 1)]

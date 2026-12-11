@@ -8,9 +8,18 @@ from pathlib import Path
 
 import matplotlib
 matplotlib.use("Agg")
+from matplotlib import font_manager, rcParams
 from matplotlib.backends.backend_agg import FigureCanvasAgg
 from matplotlib.figure import Figure
 import pygame
+
+_INTER_DIR = Path(__file__).resolve().parent.parent / "assets" / "fonts"
+for _ttf_name in ("Inter-Regular.ttf", "Inter-Medium.ttf", "Inter-SemiBold.ttf"):
+    _ttf_path = _INTER_DIR / _ttf_name
+    if _ttf_path.exists():
+        font_manager.fontManager.addfont(str(_ttf_path))
+if (_INTER_DIR / "Inter-Regular.ttf").exists():
+    rcParams["font.family"] = "Inter"
 
 from algorithms import ALGORITHM_OPTIONS, SearchResult, run_two_stage_search
 from algorithms.common import GridPos
@@ -139,7 +148,7 @@ def build_comparison_charts(
     nodes_vals = [float(r.nodes_explored) for r in results]
     time_vals = [r.execution_time * 1000.0 for r in results]
 
-    bar_colors = ["#3B82F6", "#8B5CF6", "#10B981", "#F59E0B"][: len(results)]
+    bar_colors = ["#286A91", "#89969A", "#43866A", "#D39A42"][: len(results)]
 
     dpi = 100
     fig_w = max(5.0, size_px[0] / dpi)
@@ -157,25 +166,25 @@ def build_comparison_charts(
     ]
 
     for ax, title, values, fmt, mark_unfound in chart_specs:
-        ax.set_facecolor("#F8FAFC")
+        ax.set_facecolor("#FAFBFA")
         bars = ax.bar(
             labels,
             values,
             color=bar_colors,
-            width=0.48,
-            edgecolor="#475569",
+            width=0.46,
+            edgecolor="#596468",
             linewidth=0.6,
         )
-        ax.set_title(title, fontsize=9.5, fontweight="bold", color="#1F2937", pad=5)
-        ax.tick_params(axis="x", labelsize=8.5, colors="#1F2937")
-        ax.tick_params(axis="y", labelsize=7.5, colors="#4B5563")
-        ax.grid(axis="y", linestyle="--", alpha=0.55, color="#CBD5E1")
+        ax.set_title(title, fontsize=9.5, fontweight="semibold", color="#26343B", pad=5)
+        ax.tick_params(axis="x", labelsize=8.5, colors="#26343B")
+        ax.tick_params(axis="y", labelsize=7.5, colors="#687780")
+        ax.grid(axis="y", linestyle="--", alpha=0.55, color="#E1E7E5")
         ax.set_axisbelow(True)
 
         for spine in ("top", "right"):
             ax.spines[spine].set_visible(False)
         for spine in ("left", "bottom"):
-            ax.spines[spine].set_color("#CBD5E1")
+            ax.spines[spine].set_color("#E1E7E5")
 
         max_val = max(values) if values else 1.0
         top_limit = max_val * 1.28 if max_val > 0 else 1.0
@@ -184,7 +193,7 @@ def build_comparison_charts(
         for bar_idx, bar in enumerate(bars):
             val = values[bar_idx]
             if mark_unfound and not results[bar_idx].found:
-                bar.set_facecolor("#CBD5E1")
+                bar.set_facecolor("#D6DADA")
                 bar.set_hatch("//")
                 bar.set_alpha(0.65)
                 label_text = "No Path"
@@ -200,8 +209,8 @@ def build_comparison_charts(
                 ha="center",
                 va="bottom",
                 fontsize=7.5,
-                fontweight="bold",
-                color="#1F2937" if not (mark_unfound and not results[bar_idx].found) else "#DC2626",
+                fontweight="semibold",
+                color="#26343B" if not (mark_unfound and not results[bar_idx].found) else "#B45309",
             )
 
     fig.tight_layout(pad=0.8, h_pad=1.0, w_pad=1.2)
